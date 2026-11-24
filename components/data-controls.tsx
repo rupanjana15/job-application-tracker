@@ -26,16 +26,32 @@ export function DataControls({ isConnected, variant = "topbar" }: { isConnected:
     URL.revokeObjectURL(url);
   }
 
-  async function importJson(file: File | undefined) {
+  async function importJson(file: File | undefined, input: HTMLInputElement) {
     if (!file) {
       return;
     }
 
-    const text = await file.text();
-    const data = JSON.parse(text) as JobTrackExport;
+    try {
+      const data = JSON.parse(await file.text()) as Partial<JobTrackExport> | null;
+      const isValid =
+        typeof data === "object" &&
+        data !== null &&
+        !Array.isArray(data) &&
+        (Array.isArray(data.applications) || Array.isArray(data.opportunities));
 
-    await importJobTrackData(data);
-    window.location.reload();
+      // Import replaces all local data, so refuse files that would silently wipe it.
+      if (!isValid) {
+        throw new Error("Not a JobTrack export.");
+      }
+
+      await importJobTrackData(data as JobTrackExport);
+      window.location.reload();
+    } catch {
+      window.alert("Import failed: choose a JSON file exported from JobTrack. Your existing data was not changed.");
+    } finally {
+      // Allow re-selecting the same file after a failed attempt.
+      input.value = "";
+    }
   }
 
   async function scanGmail() {
@@ -76,7 +92,7 @@ export function DataControls({ isConnected, variant = "topbar" }: { isConnected:
         className="hidden-file"
         type="file"
         accept="application/json,.json"
-        onChange={(event) => importJson(event.target.files?.[0])}
+        onChange={(event) => importJson(event.target.files?.[0], event.target)}
       />
     </div>
   );
