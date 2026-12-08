@@ -154,10 +154,6 @@ function isOpportunityEmail(email: RawEmail) {
   }
 
   if (/linkedin|naukri|substack|indeed|wellfound|instahyre|cutshort|internshala/.test(from)) {
-    if (/recommendations|newsletter|digest|job alert|recommended jobs|new jobs|career advice|substack/.test(text)) {
-      return true;
-    }
-
     return true;
   }
 
@@ -172,7 +168,12 @@ function extractCompany(from: string, subject: string) {
 
   const nameMatch = from.match(/^"?([^"<]+)"?\s*</);
   if (nameMatch?.[1]) {
-    return tidy(nameMatch[1].replace(/recruiting|careers|talent|jobs/gi, ""));
+    const name = tidy(nameMatch[1].replace(/recruiting|careers|talent|jobs/gi, ""));
+    // A sender like "Careers <x@acme.com>" is empty once generic words are
+    // stripped; fall through to the domain instead of returning "".
+    if (name) {
+      return name;
+    }
   }
 
   const domainMatch = from.match(/@([a-z0-9-]+)\./i);
